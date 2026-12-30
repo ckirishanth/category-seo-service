@@ -18,6 +18,8 @@ concurrency:
 
 jobs:
   build-and-verify:
+    env:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
     name: Build, Test & Verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
