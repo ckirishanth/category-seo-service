@@ -1,0 +1,55 @@
+spring:
+  datasource:
+    url: ${DB_URL} # RDS PostgreSQL JDBC URL, e.g. jdbc:postgresql://<endpoint>:5432/seodb?sslmode=verify-full&sslrootcert=/etc/ssl/certs/aws-rds-global-bundle.pem
+    username: ${DB_USERNAME} # Inject from AWS Secrets Manager
+    password: ${DB_PASSWORD} # Inject from AWS Secrets Manager
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: ${DB_MIN_IDLE:3}
+      keepalive-time: 300000 # 5 min; reduces stale idle connections behind VPC/NAT paths
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS} # Amazon MSK broker endpoints
+    admin:
+      auto-create: false # Topics are pre-created operationally; avoids requiring kafka-cluster:CreateTopic
+    properties:
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:SASL_SSL} # MSK IAM auth requires SASL_SSL (TLS)
+      # AWS MSK IAM auth (aws-msk-iam-auth is declared in pom.xml).
+      # Override security.protocol / sasl.* via env vars if switching to SCRAM or mTLS.
+      sasl.mechanism: AWS_MSK_IAM
+      sasl.jaas.config: software.amazon.msk.auth.iam.IAMLoginModule required;
+      sasl.client.callback.handler.class: software.amazon.msk.auth.iam.IAMClientCallbackHandler
+
+server:
+  port: 8080
+  forward-headers-strategy: framework # Honor X-Forwarded-* headers from ALB / CloudFront
+
+management:
+  server:
+    port: ${MANAGEMENT_SERVER_PORT:8081} # Keep /actuator/metrics & /actuator/prometheus off public port 8080
+
+seo:
+  base-url: ${SEO_BASE_URL:https://www.krishlab.de}
+  admin:
+    api-key: ${ADMIN_API_KEY:} # Injected from Secrets Manager; empty value fails closed with 403
+  kafka:
+    replication-factor: ${KAFKA_REPLICATION_FACTOR:3}
+  s3:
+    region: ${AWS_REGION:eu-central-1}
+    sitemap-bucket: ${SITEMAP_S3_BUCKET}
+    path-style-access: false
+  sitemap:
+    scheduling-enabled: ${SITEMAP_SCHEDULING_ENABLED:false}
+
+logging:
+  level:
+    com.krishlab.categoryseo: INFO
+  structured:
+    format:
+      console: logstash # Single-line JSON (with MDC correlationId) for CloudWatch Logs Insights
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

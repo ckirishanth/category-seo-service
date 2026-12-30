@@ -1,0 +1,46 @@
+# Version control
+.git
+.gitattributes
+.gitignore
+
+# IDEs and editors
+.github
+.idea
+.vscode
+*.iml
+
+# Build output
+target/
+
+# Documentation and infrastructure
+docs/
+infra/
+*.md
+
+# Local development
+docker-compose*.yaml
+.env
+.env.*
+*.log
+*.dump
+*.dumpstream
+project-structure.txt
+
+# Tests
+src/test/
+
+# Docker
+Dockerfile
+.dockerignore
+
+# Secrets and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+secrets/
+
+# Operating system
+.DS_Store
+Thumbs.db

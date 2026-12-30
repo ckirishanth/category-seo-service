@@ -1,0 +1,31 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/seodb
+    username: seo
+    password: seo
+  kafka:
+    bootstrap-servers: localhost:9092
+
+seo:
+  admin:
+    api-key: local-dev-admin-key # Local-only dummy key for manual testing and integration tests
+  kafka:
+    replication-factor: 1
+  s3:
+    endpoint: http://localhost:4566
+    region: eu-central-1
+    sitemap-bucket: category-seo-sitemaps-local
+    path-style-access: true
+  sitemap:
+    scheduling-enabled: false
+
+logging:
+  level:
+    com.krishlab.categoryseo: DEBUG
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html

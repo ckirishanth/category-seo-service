@@ -1,0 +1,128 @@
+spring:
+  application:
+    name: catalog-seo-service
+
+  threads:
+    virtual:
+      enabled: true # For I/O-bound DB, S3 calls
+
+  lifecycle:
+    timeout-per-shutdown-phase: 30s # Allow in-flight HTTP and Kafka work to finish on SIGTERM
+
+  main:
+    keep-alive: true
+
+  datasource:
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      validation-timeout: 5000
+      max-lifetime: 1800000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        type:
+          json_format_mapper: jackson3
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  kafka:
+    producer:
+      acks: all # Confirm write only after all in-sync replicas persist the record
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: com.krishlab.categoryseo.config.DltAwareValueSerializer
+      properties:
+        enable.idempotence: true # Defaults retries to Integer.MAX_VALUE (bounded by delivery.timeout.ms)
+        linger.ms: 10 # Micro-batching under burst catalog updates
+        batch.size: 32768
+
+    consumer:
+      group-id: seo-indexer-group
+      auto-offset-reset: earliest
+      enable-auto-commit: false # At-least-once: commit offset after listener returns (idempotent DB upsert handles duplicates)
+      max-poll-records: 50 # Bounded batch to stay well under max.poll.interval.ms
+      key-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      value-deserializer: com.krishlab.categoryseo.config.DltSafeValueDeserializer
+      properties:
+        spring.deserializer.key.delegate.class: org.apache.kafka.common.serialization.StringDeserializer
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        spring.json.trusted.packages: "com.krishlab.categoryseo.catalog"
+        spring.json.value.default.type: com.krishlab.categoryseo.catalog.ProductUpdatedEvent
+        spring.json.use.type.headers: false
+        partition.assignment.strategy: org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+        session.timeout.ms: 45000
+        heartbeat.interval.ms: 3000
+        max.poll.interval.ms: 300000
+    listener:
+      ack-mode: record
+      concurrency: 3 # 3 consumer threads across 6 topic partitions
+      shutdown-timeout: 25s # Finish active record processing inside the 30s graceful window
+
+server:
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when-authorized
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+seo:
+  base-url: https://www.krishlab.de
+  brand-name: krishlab
+  admin:
+    api-key: "" # Fail-closed by default; set via ADMIN_API_KEY in prod or local dummy in application-local.yaml
+
+  kafka:
+    catalog-topic: catalog.products.updated
+    partitions: 6
+    retention-ms: 604800000 # 7 days
+  sitemap:
+    public-base-url: ${SEO_SITEMAP_PUBLIC_BASE_URL:${seo.base-url}}
+    max-urls-per-shard: 50000 # Sitemap protocol hard limit
+    max-bytes-per-shard: 52428800 # 50 MB uncompressed sitemap protocol limit
+    include-out-of-stock: false # OUT_OF_STOCK pages return 200 with noindex and are omitted from sitemaps
+    cron: "0 */15 * * * *" # Refresh dirty shards every 15 minutes
+    scheduling-enabled: false
+  lookup:
+    etag-version: "1"
+    cache-max-age: 60s
+    stale-while-revalidate: 300s
+
+springdoc:
+  api-docs:
+    enabled: false # Fail-closed by default; enabled explicitly in application-local.yaml
+  swagger-ui:
+    enabled: false
+  paths-to-match: /api/**
+  override-with-generic-response: false
+  default-produces-media-type: application/json
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %5p [cid=%X{correlationId:-none}] [%t] %-40.40logger{39} : %m%n"

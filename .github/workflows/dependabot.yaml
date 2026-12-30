@@ -1,0 +1,47 @@
+version: 2
+
+updates:
+  # Java dependencies
+  - package-ecosystem: maven
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      spring-boot:
+        patterns:
+          - "org.springframework*"
+
+  # Docker base images
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  # GitHub Actions, including SHA-pinned actions
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+
+  - package-ecosystem: terraform
+    directory: "/infra/terraform/aws/prod"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      hashicorp:
+        patterns:
+          - "hashicorp/*"
+
+  - package-ecosystem: terraform
+    directory: "/infra/terraform/local"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      hashicorp:
+        patterns:
+          - "hashicorp/*"

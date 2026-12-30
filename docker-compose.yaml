@@ -1,0 +1,107 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: seo-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: seodb
+      POSTGRES_USER: seo
+      POSTGRES_PASSWORD: seo
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U seo -d seodb" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  kafka:
+    image: apache/kafka-native:4.4.0
+    container_name: seo-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,PLAINTEXT_INTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,PLAINTEXT_INTERNAL://kafka:29092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_INTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_RETENTION_MS: 604800000 # 7 days retention window for replay safety
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: seo-kafka-ui
+    ports:
+      - "8888:8080"
+    depends_on:
+      - kafka
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local-seo-cluster
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+
+  localstack:
+    image: localstack/localstack:4.0
+    container_name: seo-localstack
+    ports:
+      - "4566:4566"
+    environment:
+      SERVICES: s3, ssm
+      DEFAULT_REGION: eu-central-1
+    volumes:
+      - ./infra/localstack:/etc/localstack/init/ready.d
+      - localstack_data:/var/lib/localstack
+    healthcheck:
+      test: [ "CMD-SHELL", "awslocal s3api head-bucket --bucket category-seo-sitemaps-local >/dev/null 2>&1" ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app:
+    profiles: [ "app" ]
+    build: .
+    container_name: seo-app
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      MANAGEMENT_SERVER_PORT: "8081"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/seodb
+      SPRING_DATASOURCE_USERNAME: seo
+      SPRING_DATASOURCE_PASSWORD: seo
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SEO_S3_ENDPOINT: http://localstack:4566
+      SEO_S3_REGION: eu-central-1
+      SEO_S3_SITEMAP_BUCKET: category-seo-sitemaps-local
+      SEO_S3_PATH_STYLE_ACCESS: "true"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Exceeds combined Spring shutdown phase (30s) + Kafka listener shutdown timeout (25s) = 55s.
+    stop_grace_period: 65s
+
+volumes:
+  postgres_data:
+  kafka_data:
+  localstack_data:

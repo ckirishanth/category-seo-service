@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+
+    <suppress>
+        <notes>
+            Temporary suppression: Swagger UI 5.36.0 bundles DOMPurify 3.4.17.
+            No newer Swagger UI WebJar is currently available through the configured
+            Maven repository. Reassess when an upstream fixed version becomes available.
+            This is not confirmation that the vulnerability is unexploitable.
+        </notes>
+        <packageUrl regex="true">^pkg:javascript/DOMPurify@3\.4\.17$</packageUrl>
+        <cve>CVE-2026-144292</cve>
+    </suppress>
+
+</suppressions>
