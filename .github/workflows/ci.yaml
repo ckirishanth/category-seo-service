@@ -255,10 +255,18 @@ jobs:
           terraform_wrapper: false
 
       - name: Check Terraform Formatting
-        run: terraform -chdir=infra/terraform/aws/prod/ fmt -check -recursive
+        run: terraform fmt -check -recursive
 
-      - name: Initialize Terraform
-        run: terraform -chdir=infra/terraform/aws/prod/ init -backend=false -input=false
+      # AWS production configuration
+      - name: Initialize AWS Terraform
+        run: terraform -chdir=aws/prod init -backend=false -input=false
 
-      - name: Validate Terraform Configuration
-        run: terraform -chdir=infra/terraform/aws/prod/ validate -no-color
+      - name: Validate AWS Terraform
+        run: terraform -chdir=aws/prod validate -no-color
+
+      # LocalStack configuration
+      - name: Initialize Local Terraform
+        run: terraform -chdir=local init -backend=false -input=false
+
+      - name: Validate Local Terraform
+        run: terraform -chdir=local validate -no-color
